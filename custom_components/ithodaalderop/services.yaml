@@ -1,0 +1,16 @@
+start_timer:
+  target:
+    entity:
+      integration: ithodaalderop
+      domain: fan
+  fields:
+    minutes:
+      required: true
+      example: 45
+      selector:
+        number:
+          min: 1
+          max: 255
+          step: 1
+          unit_of_measurement: min
+          mode: box

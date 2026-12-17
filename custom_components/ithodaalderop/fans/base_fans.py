@@ -2,6 +2,7 @@
 
 from homeassistant.components.fan import FanEntity
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.util import slugify
 
@@ -38,3 +39,9 @@ class IthoBaseFan(FanEntity):
             f"{get_entity_prefix(config_entry.data)}_{description.key}".lower()
         )
         self.entity_id = f"fan.{slugify(self._attr_unique_id)}"
+
+    async def async_start_timer(self, minutes: int) -> None:
+        """Start a timer with a free duration; only some fans support it."""
+        raise ServiceValidationError(
+            f"{self.entity_id} does not support a timer with a free duration"
+        )

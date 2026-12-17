@@ -1,11 +1,22 @@
 """Fan component for Itho."""
 
+import voluptuous as vol
+
 from homeassistant.components import mqtt
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import _LOGGER, CONF_ADDON_TYPE, CONF_NONCVE_MODEL
+from .const import (
+    _LOGGER,
+    ATTR_MINUTES,
+    CONF_ADDON_TYPE,
+    CONF_NONCVE_MODEL,
+    SERVICE_START_TIMER,
+    TIMER_DURATION_MAX,
+    TIMER_DURATION_MIN,
+)
 from .fans.cve_hru200 import get_cve_hru200_fan
 from .fans.hru250_300 import get_hru250_300_fan
 from .fans.hru350 import get_hru350_fan
@@ -32,3 +43,13 @@ async def async_setup_entry(
             async_add_entities(get_hru250_300_fan(config_entry))
         elif model == "hru_eco_350":
             async_add_entities(get_hru350_fan(config_entry))
+            entity_platform.async_get_current_platform().async_register_entity_service(
+                SERVICE_START_TIMER,
+                {
+                    vol.Required(ATTR_MINUTES): vol.All(
+                        vol.Coerce(int),
+                        vol.Range(min=TIMER_DURATION_MIN, max=TIMER_DURATION_MAX),
+                    )
+                },
+                "async_start_timer",
+            )

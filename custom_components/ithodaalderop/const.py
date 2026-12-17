@@ -51,9 +51,18 @@ MQTT_STATETOPIC = {
     "noncve": "ithostatus",
     "remote": "remotesinfo",
     "wpu": "ithostatus",
+    "wpu_faults": "wpufaults",
 }
 
 MQTT_COMMAND_TOPIC = "cmd"
+
+# Timer with a free duration (add-on firmware 3.4 and newer)
+TIMER_DURATION_KEY = "timer_duration"
+TIMER_DURATION_DEFAULT = 30
+TIMER_DURATION_MIN = 1
+TIMER_DURATION_MAX = 255
+SERVICE_START_TIMER = "start_timer"
+ATTR_MINUTES = "minutes"
 
 CONF_ADDON_TYPE = "addontype"
 CONF_ADDON_URL = "addon_url"

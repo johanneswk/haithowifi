@@ -75,7 +75,26 @@ The integration creates a Fan entity for several devices which can be used to co
 | Turf off | Sets preset mode to `Auto` |
 | Preset mode<sup>*</sup> | Sets to corresponding preset mode |
 
-\* Supported preset modes are `Low`, `Medium`, `High`, `Auto`, `Auto (night)`, `Timer 10`, `Timer 20`, `Timer 30`
+\* Supported preset modes are `Low`, `Medium`, `High`, `Auto`, `Auto (night)`, `Timer 10`, `Timer 20`, `Timer 30`, `Timer`
+
+`Timer` runs the fan for the number of minutes set in the **Timer duration** entity (1 to 255, default 30). The action `ithodaalderop.start_timer` starts a timer of a given length directly, for example in an automation:
+
+```yaml
+action: ithodaalderop.start_timer
+target:
+  entity_id: fan.itho_non_cve_fan
+data:
+  minutes: 45
+```
+
+> [!NOTE]
+> The `Timer` preset and `start_timer` need add-on firmware 3.4 or newer.
+
+## Heat pump (WPU) faults
+With add-on firmware 3.4 or newer, the heat pump gets a **Fault** problem sensor and an **Active fault** text sensor, read from the `<basetopic>/wpufaults` topic. Both carry the active and earlier reported faults as attributes.
+
+> [!NOTE]
+> Firmware 3.4 corrects the scale of six heat pump energy counters: the four `E-consumption ... (kWh)` counters become 10x higher and `Energy out of source (MWh)` and `Energy returned to source (MWh)` become 100x lower. Home Assistant long term statistics of these sensors show a one time jump at the update.
 
 ## Differences with the Itho WiFi add-on Home Assistant MQTT Discovery
 Custom autotemp roomnames and CO2 remote names are also unique to this integration.  

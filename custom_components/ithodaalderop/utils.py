@@ -56,6 +56,11 @@ def get_mqtt_remote_topic(config: dict[str, Any]) -> str:
     return f"{get_mqtt_base_topic(config)}/{MQTT_STATETOPIC["remote"]}"
 
 
+def get_mqtt_wpu_faults_topic(config: dict[str, Any]) -> str:
+    """Get the MQTT topic of the heat pump faults (add-on firmware 3.4 and newer)."""
+    return f"{get_mqtt_base_topic(config)}/{MQTT_STATETOPIC["wpu_faults"]}"
+
+
 def get_device_model(config: dict[str, Any]) -> str:
     """Get the device model."""
     if config[CONF_ADDON_TYPE] == "noncve":

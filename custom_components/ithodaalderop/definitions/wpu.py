@@ -18,6 +18,21 @@ from .base_definitions import (
     IthoSensorEntityDescription,
 )
 
+# Published by add-on firmware 3.4 and newer on <base>/wpufaults
+WPU_FAULT_BINARY_SENSOR = IthoBinarySensorEntityDescription(
+    json_field="state",
+    key="fault",
+    device_class=BinarySensorDeviceClass.PROBLEM,
+    is_selected_entity=True,
+)
+
+WPU_FAULT_SENSOR = IthoSensorEntityDescription(
+    json_field="fault",
+    key="fault_text",
+    icon="mdi:alert-circle-outline",
+    is_selected_entity=True,
+)
+
 WPU_BINARY_SENSORS: tuple[IthoBinarySensorEntityDescription, ...] = (
     IthoBinarySensorEntityDescription(
         json_field="Bleeding mode blocked",

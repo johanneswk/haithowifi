@@ -268,6 +268,9 @@
       },
       "venting_from_thermostat": {
         "name": "Venting from Thermostat"
+      },
+      "fault": {
+        "name": "Fault"
       }
     },
     "fan": {
@@ -1442,6 +1445,9 @@
       },
       "zone_temp": {
         "name": "Zone Temperature"
+      },
+      "fault_text": {
+        "name": "Active fault"
       }
     },
     "climate": {
@@ -1456,6 +1462,11 @@
             }
           }
         }
+      }
+    },
+    "number": {
+      "timer_duration": {
+        "name": "Timer duration"
       }
     }
   },
@@ -1482,6 +1493,18 @@
         "hru_eco_250": "HRU ECO 250",
         "hru_eco_300": "HRU ECO 300",
         "hru_eco_350": "HRU ECO 350"
+      }
+    }
+  },
+  "services": {
+    "start_timer": {
+      "name": "Start timer",
+      "description": "Runs the fan at timer speed for a number of minutes. Needs add-on firmware 3.4 or newer. HRU ECO 350 only.",
+      "fields": {
+        "minutes": {
+          "name": "Minutes",
+          "description": "Duration of the timer, 1 to 255 minutes."
+        }
       }
     }
   }
