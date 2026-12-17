@@ -148,7 +148,9 @@ The integration creates a thermostat for every Itho Spider the add-on knows, and
 2. Link each Spider in the add-on under `RF devices`, preferably with `Bind as gateway`. See the [add-on](https://github.com/arjenhiemstra/ithowifi) for help.
    Give every RF device a unique name and leave no empty slot before a Spider: the add-on reports no slot numbers, so the integration counts them.
 3. Add an entry in this integration for every add-on that has Spiders, if you haven't already.
-4. AutoTemp: open the AutoTemp entry, click `Reconfigure` and enter each room's Spider name exactly as shown in `RF devices`. Link a room on the AutoTemp that controls it.
+4. AutoTemp: open the AutoTemp entry, click `Reconfigure` and pick each room's Spider from the list, or type its name exactly as shown in `RF devices`. Link a room on the AutoTemp that controls it.
+
+The lists of Spiders and remotes in the configuration come from the add-on (`<basetopic>/remotesinfo`). Without an answer within 2 seconds, or before the base topic of an advanced configuration is known, the fields take typed names only.
 
 A linked room shows the AutoTemp's temperature and heating, and sets its setpoint through the Spider. Spiders without a room get their own thermostat. A new setpoint shows `Waiting for Spider` until the Spider confirms it, which can take a few minutes for a battery Spider. The mode follows the AutoTemp and cannot be set.
 

@@ -161,6 +161,11 @@ def get_discovery_configuration_url(payload: str, base_topic: str) -> str | None
         return None
 
 
+def is_spider(caps: Any) -> bool:
+    """Tell whether an RF device in remotesinfo is a Spider thermostat."""
+    return isinstance(caps, dict) and caps.get("thermostat") == 1  # set by the add-on
+
+
 def get_room_device_info(config: dict[str, Any], room: str) -> DeviceInfo:
     """Get the device of an autotemp room."""
     name = f"Spider {room.capitalize()}"

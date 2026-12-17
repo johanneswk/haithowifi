@@ -1,12 +1,22 @@
 """Config flow component for Itho Add-on."""
 
+import asyncio
 from collections.abc import Mapping
+import json
 from typing import Any
 
 import voluptuous as vol
 
 from homeassistant import config_entries
-from homeassistant.helpers.selector import selector
+from homeassistant.components import mqtt
+from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.selector import (
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+    selector,
+)
 
 from .const import (
     ADDON_TYPES,
@@ -35,8 +45,25 @@ from .utils import (
     get_default_mqtt_base_topic,
     get_device_model,
     get_entity_prefix,
+    get_mqtt_remote_topic,
+    is_spider,
     normalize_addon_url,
 )
+
+REMOTES = (CONF_REMOTE_1, CONF_REMOTE_2, CONF_REMOTE_3, CONF_REMOTE_4, CONF_REMOTE_5)
+
+
+def _name_field(names: list[str]) -> Any:
+    """Free text, with the names the add-on knows to pick from."""
+    if not names:
+        return str
+    return SelectSelector(
+        SelectSelectorConfig(
+            options=sorted(names),
+            custom_value=True,
+            mode=SelectSelectorMode.DROPDOWN,
+        )
+    )
 
 
 class IthoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -49,21 +76,59 @@ class IthoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self.config: dict[str, Any] = {}
         self.entry: config_entries.ConfigEntry
 
-    def _get_reconfigure_value(self, param, default):
-        """Get reconfigure value."""
-        if param in self.config:
-            return self.config[param]
-        return default
+    async def _rf_devices(self) -> dict[str, Any]:
+        """Get the add-on's RF devices from its retained remotesinfo, or {}."""
+        if (
+            self.config.get(CONF_ADVANCED_CONFIG)
+            and CONF_CUSTOM_BASETOPIC not in self.config
+        ):
+            return {}  # the base topic is asked later
+        received: asyncio.Future = self.hass.loop.create_future()
 
-    def _rooms_schema(self) -> vol.Schema:
+        @callback
+        def on_message(msg: mqtt.ReceiveMessage) -> None:
+            if not received.done():
+                received.set_result(msg.payload)
+
+        try:
+            unsubscribe = await mqtt.async_subscribe(
+                self.hass, get_mqtt_remote_topic(self.config), on_message
+            )
+        except HomeAssistantError:
+            return {}
+        try:
+            async with asyncio.timeout(2):
+                devices = json.loads(await received)
+        except (TimeoutError, ValueError):
+            return {}
+        finally:
+            unsubscribe()
+        return devices if isinstance(devices, dict) else {}
+
+    async def _remotes_schema(self) -> vol.Schema:
+        """Get the remote name fields."""
+        devices = await self._rf_devices()
+        field = _name_field([k for k, v in devices.items() if not is_spider(v)])
+        fields = {}
+        for number, remote in enumerate(REMOTES, 1):
+            required = vol.Required if number == 1 else vol.Optional
+            default = self.config.get(remote, f"Remote {number}")
+            fields[required(remote, default=default)] = field
+        return vol.Schema(fields)
+
+    async def _rooms_schema(self) -> vol.Schema:
         """Get the room and Spider name fields."""
+        devices = await self._rf_devices()
+        spider_field = _name_field([k for k, v in devices.items() if is_spider(v)])
         fields = {}
         for number in range(1, MAX_ROOMS + 1):
             room = CONF_AUTOTEMP_ROOM.format(number)
             spider = CONF_AUTOTEMP_SPIDER.format(number)
             field = vol.Required if number == 1 else vol.Optional
             fields[field(room, default=self.config.get(room, f"Room {number}"))] = str
-            fields[vol.Optional(spider, default=self.config.get(spider, ""))] = str
+            fields[vol.Optional(spider, default=self.config.get(spider, ""))] = (
+                spider_field
+            )
         return vol.Schema(fields)
 
     def _validate_addon_url(self, user_input: dict[str, Any]) -> dict[str, str]:
@@ -178,7 +243,7 @@ class IthoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="rooms",
-            data_schema=self._rooms_schema(),
+            data_schema=await self._rooms_schema(),
             last_step=(
                 not self.config[CONF_ADVANCED_CONFIG]
             ),  # Display next (False) or submit (True or empty) button in frontend
@@ -228,18 +293,9 @@ class IthoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 data=self.config,
             )
 
-        itho_schema = vol.Schema(
-            {
-                vol.Required(CONF_REMOTE_1, default="Remote 1"): str,
-                vol.Optional(CONF_REMOTE_2, default="Remote 2"): str,
-                vol.Optional(CONF_REMOTE_3, default="Remote 3"): str,
-                vol.Optional(CONF_REMOTE_4, default="Remote 4"): str,
-                vol.Optional(CONF_REMOTE_5, default="Remote 5"): str,
-            }
-        )
         return self.async_show_form(
             step_id="remotes",
-            data_schema=itho_schema,
+            data_schema=await self._remotes_schema(),
             last_step=(
                 not self.config[CONF_ADVANCED_CONFIG]
             ),  # Display next (False) or submit (True or empty) button in frontend
@@ -350,7 +406,7 @@ class IthoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="rooms_reconfigure",
-            data_schema=self._rooms_schema(),
+            data_schema=await self._rooms_schema(),
             last_step=True,  # Display next (False) or submit (True or empty) button in frontend
         )
 
@@ -367,32 +423,8 @@ class IthoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self.entry, data=self.config, reason="reconfigure_successful"
             )
 
-        itho_schema = vol.Schema(
-            {
-                vol.Required(
-                    CONF_REMOTE_1,
-                    default=self._get_reconfigure_value(CONF_REMOTE_1, "Remote 1"),
-                ): str,
-                vol.Optional(
-                    CONF_REMOTE_2,
-                    default=self._get_reconfigure_value(CONF_REMOTE_2, "Remote 2"),
-                ): str,
-                vol.Optional(
-                    CONF_REMOTE_3,
-                    default=self._get_reconfigure_value(CONF_REMOTE_3, "Remote 3"),
-                ): str,
-                vol.Optional(
-                    CONF_REMOTE_4,
-                    default=self._get_reconfigure_value(CONF_REMOTE_4, "Remote 4"),
-                ): str,
-                vol.Optional(
-                    CONF_REMOTE_5,
-                    default=self._get_reconfigure_value(CONF_REMOTE_5, "Remote 5"),
-                ): str,
-            }
-        )
         return self.async_show_form(
             step_id="remotes_reconfigure",
-            data_schema=itho_schema,
+            data_schema=await self._remotes_schema(),
             last_step=True,  # Display next (False) or submit (True or empty) button in frontend
         )

@@ -37,6 +37,7 @@ from .utils import (
     get_mqtt_state_topic,
     get_room_device_info,
     get_rooms,
+    is_spider,
 )
 
 # The add-on pushes a setpoint to the Spider for 15 minutes, then gives up.
@@ -77,10 +78,6 @@ def _same(a: float | None, b: float | None) -> bool:
 def _norm(name: str) -> str:
     """Normalize a name like the config flow does."""
     return name.replace(" ", "_")
-
-
-def _is_spider(caps: Any) -> bool:
-    return isinstance(caps, dict) and caps.get("thermostat") == 1  # set by the add-on
 
 
 def _spider_id(data: Mapping[str, Any], spider: str) -> str:
@@ -136,7 +133,7 @@ async def async_setup_entry(
         new = []
         for key, caps in (_load(msg.payload) or {}).items():
             uid = _spider_id(data, key)
-            if uid not in known and _is_spider(caps) and _norm(key) not in linked:
+            if uid not in known and is_spider(caps) and _norm(key) not in linked:
                 known.add(uid)
                 new.append(Thermostat(data, own, spider=key, initial=msg))
         if new:
@@ -306,7 +303,7 @@ class Thermostat(ClimateEntity):
             found = (  # the index is the Spider's slot in the add-on
                 (index, caps, msg.topic)
                 for index, (key, caps) in enumerate(payload.items())
-                if _norm(key) == self._link and _is_spider(caps)
+                if _norm(key) == self._link and is_spider(caps)
             )
             self._index, self._spider, self._topic = next(found, (0, None, None))
         self._refresh()
