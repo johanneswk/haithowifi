@@ -1495,17 +1495,5 @@
         "hru_eco_350": "HRU ECO 350"
       }
     }
-  },
-  "services": {
-    "start_timer": {
-      "name": "Start timer",
-      "description": "Runs the fan at timer speed for a number of minutes. Needs add-on firmware 3.4 or newer. HRU ECO 350 only.",
-      "fields": {
-        "minutes": {
-          "name": "Minutes",
-          "description": "Duration of the timer, 1 to 255 minutes."
-        }
-      }
-    }
   }
 }

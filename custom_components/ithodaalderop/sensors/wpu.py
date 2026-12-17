@@ -17,7 +17,7 @@ from ..definitions.wpu import (
     WPU_SENSORS,
     WPU_THERMOSTAT,
 )
-from ..utils import get_mqtt_state_topic, get_mqtt_wpu_faults_topic
+from ..utils import get_mqtt_base_topic, get_mqtt_state_topic
 from .base_sensors import IthoBaseSensor, IthoBinarySensor
 
 
@@ -29,9 +29,10 @@ def get_wpu_binary_sensors(config_entry: ConfigEntry):
         description.topic = topic
         sensors.append(IthoBinarySensor(description, config_entry))
 
-    WPU_FAULT_BINARY_SENSOR.topic = get_mqtt_wpu_faults_topic(config_entry.data)
+    WPU_FAULT_BINARY_SENSOR.topic = (
+        f"{get_mqtt_base_topic(config_entry.data)}/wpufaults"
+    )
     sensors.append(IthoBinarySensorWPUFault(WPU_FAULT_BINARY_SENSOR, config_entry))
-
     return sensors
 
 
@@ -52,9 +53,8 @@ def get_wpu_sensors(config_entry: ConfigEntry):
         description.topic = topic
         sensors.append(IthoSensorWPU(description, config_entry))
 
-    WPU_FAULT_SENSOR.topic = get_mqtt_wpu_faults_topic(config_entry.data)
-    sensors.append(IthoSensorWPUFault(WPU_FAULT_SENSOR, config_entry))
-
+    WPU_FAULT_SENSOR.topic = f"{get_mqtt_base_topic(config_entry.data)}/wpufaults"
+    sensors.append(IthoSensorWPU(WPU_FAULT_SENSOR, config_entry))
     return sensors
 
 
@@ -66,17 +66,6 @@ def get_wpu_thermostat(config_entry: ConfigEntry):
     description.topic = topic
 
     return [IthoThermostatWPU(description, config_entry)]
-
-
-def _is_counter_rescale(old_value: float, new_value: float) -> bool:
-    """Tell whether a lower counter value is the add-on correcting its scale.
-
-    Add-on firmware 3.4 publishes "Energy out of source (MWh)" and "Energy
-    returned to source (MWh)" at 1/100 of the value older firmware sent
-    (2.56 instead of 256). Without this, the glitch filter would hold on to
-    the old value until Home Assistant restarts.
-    """
-    return abs(old_value / new_value - 100) <= 2
 
 
 class IthoSensorWPU(IthoBaseSensor):
@@ -131,12 +120,9 @@ class IthoSensorWPU(IthoBaseSensor):
                     try:
                         old_value = float(self._attr_native_value)
                     except (TypeError, ValueError):
-                        old_value = None
-                    if (
-                        old_value is not None
-                        and new_value < old_value
-                        and not _is_counter_rescale(old_value, new_value)
-                    ):
+                        old_value = new_value
+                    # Firmware 3.4 sends the MWh source counters at 1/100 of before
+                    if new_value < old_value and round(old_value / new_value) != 100:
                         return
 
         self._attr_native_value = value
@@ -173,79 +159,12 @@ class IthoThermostatWPU(IthoBaseSensor):
         self.async_write_ha_state()
 
 
-def _parse_wpu_faults(payload) -> dict | None:
-    """Parse the <base>/wpufaults message of add-on firmware 3.4 and newer.
-
-    {"state": "ok" | "fault" | "unknown", "fault": "no fault",
-     "active": [{"code": 16, "text": "..."}], "reported": [...], ...}
-    The add-on clears nothing on this retained topic, so an empty payload is ignored.
-    """
-    if not payload:
-        return None
-    try:
-        data = json.loads(payload)
-    except ValueError:
-        return None
-    return data if isinstance(data, dict) else None
-
-
-def _fault_attributes(data: dict) -> dict:
-    """Active and earlier reported faults as attributes."""
-
-    def texts(key):
-        return [
-            f"{item.get('code')}: {item.get('text')}"
-            for item in data.get(key) or []
-            if isinstance(item, dict)
-        ]
-
-    return {"active_faults": texts("active"), "reported_faults": texts("reported")}
-
-
 class IthoBinarySensorWPUFault(IthoBinarySensor):
-    """Heat pump fault (problem) from <base>/wpufaults."""
-
-    _attr_extra_state_attributes: dict | None = None
+    """Heat pump fault from <base>/wpufaults (add-on firmware 3.4 and newer)."""
 
     @callback
     def message_received(self, message):
-        """Handle new MQTT messages."""
-        data = _parse_wpu_faults(message.payload)
-        if data is None:
-            return
-        state = data.get("state")
+        """Handle new MQTT messages: state is "fault", "ok" or "unknown"."""
+        state = json.loads(message.payload).get("state")
         self._attr_is_on = {"fault": True, "ok": False}.get(state)
-        self._attr_extra_state_attributes = _fault_attributes(data)
-        self.async_write_ha_state()
-
-    @property
-    def extra_state_attributes(self):
-        """Return the state attributes."""
-        return self._attr_extra_state_attributes
-
-
-class IthoSensorWPUFault(IthoBaseSensor):
-    """Text of the active heat pump fault(s) from <base>/wpufaults."""
-
-    async def async_added_to_hass(self) -> None:
-        """Subscribe to MQTT events."""
-        await mqtt.async_subscribe(
-            self.hass,
-            self.entity_description.topic,
-            self.message_received,
-            MQTT_DEFAULT_QOS_SUBSCRIBE,
-        )
-
-    @callback
-    def message_received(self, message):
-        """Handle new MQTT messages."""
-        data = _parse_wpu_faults(message.payload)
-        if data is None:
-            return
-        value = data.get("fault")
-        if data.get("state") == "unknown" or not isinstance(value, str):
-            value = None
-        # A sensor state is limited to 255 characters
-        self._attr_native_value = value[:255] if value else value
-        self._extra_state_attributes = _fault_attributes(data)
         self.async_write_ha_state()
