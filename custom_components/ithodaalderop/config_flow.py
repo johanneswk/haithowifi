@@ -19,6 +19,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    _LOGGER,
     ADDON_TYPES,
     CONF_ADDON_TYPE,
     CONF_ADDON_URL,
@@ -83,6 +84,8 @@ class IthoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             and CONF_CUSTOM_BASETOPIC not in self.config
         ):
             return {}  # the base topic is asked later
+        topic = get_mqtt_remote_topic(self.config)
+        _LOGGER.debug("Config flow: waiting for %s", topic)
         received: asyncio.Future = self.hass.loop.create_future()
 
         @callback
@@ -91,9 +94,7 @@ class IthoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 received.set_result(msg.payload)
 
         try:
-            unsubscribe = await mqtt.async_subscribe(
-                self.hass, get_mqtt_remote_topic(self.config), on_message
-            )
+            unsubscribe = await mqtt.async_subscribe(self.hass, topic, on_message)
         except HomeAssistantError:
             return {}
         try:
@@ -103,6 +104,7 @@ class IthoConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return {}
         finally:
             unsubscribe()
+            _LOGGER.debug("Config flow: done with %s", topic)
         return devices if isinstance(devices, dict) else {}
 
     async def _remotes_schema(self) -> vol.Schema:
