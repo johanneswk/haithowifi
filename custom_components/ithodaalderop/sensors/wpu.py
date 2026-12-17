@@ -73,11 +73,13 @@ class IthoSensorWPU(IthoBaseSensor):
 
     async def async_added_to_hass(self) -> None:
         """Subscribe to MQTT events."""
-        await mqtt.async_subscribe(
-            self.hass,
-            self.entity_description.topic,
-            self.message_received,
-            MQTT_DEFAULT_QOS_SUBSCRIBE,
+        self.async_on_remove(
+            await mqtt.async_subscribe(
+                self.hass,
+                self.entity_description.topic,
+                self.message_received,
+                MQTT_DEFAULT_QOS_SUBSCRIBE,
+            )
         )
 
     @callback
@@ -134,8 +136,10 @@ class IthoThermostatWPU(IthoBaseSensor):
 
     async def async_added_to_hass(self) -> None:
         """Subscribe to MQTT events."""
-        await mqtt.async_subscribe(
-            self.hass, self.entity_description.topic, self.message_received, 1
+        self.async_on_remove(
+            await mqtt.async_subscribe(
+                self.hass, self.entity_description.topic, self.message_received, 1
+            )
         )
 
     @callback
