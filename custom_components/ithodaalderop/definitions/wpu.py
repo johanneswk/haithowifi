@@ -22,6 +22,7 @@ from .base_definitions import (
 WPU_FAULT_BINARY_SENSOR = IthoBinarySensorEntityDescription(
     json_field="state",
     key="fault",
+    entity_category=EntityCategory.DIAGNOSTIC,
     device_class=BinarySensorDeviceClass.PROBLEM,
     is_selected_entity=True,
 )
@@ -29,6 +30,7 @@ WPU_FAULT_BINARY_SENSOR = IthoBinarySensorEntityDescription(
 WPU_FAULT_SENSOR = IthoSensorEntityDescription(
     json_field="fault",
     key="fault_text",
+    entity_category=EntityCategory.DIAGNOSTIC,
     icon="mdi:alert-circle-outline",
     is_selected_entity=True,
 )

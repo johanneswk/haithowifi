@@ -78,7 +78,9 @@ class IthoFanHRU350(IthoBaseFan):
         data = json.loads(msg.payload)
         actual_mode = int(data.get("Actual Mode", -1))
 
-        self._attr_preset_mode = HRU_ECO_350_ACTUAL_MODE.get(actual_mode)
+        mode = HRU_ECO_350_ACTUAL_MODE.get(actual_mode)
+        # The unit reports "Autonight"; the preset is called "Auto (night)"
+        self._attr_preset_mode = "Auto (night)" if mode == "Autonight" else mode
         self.async_write_ha_state()
 
     async def async_set_preset_mode(self, preset_mode):
@@ -140,5 +142,10 @@ class IthoFanHRU350(IthoBaseFan):
 
     @property
     def is_on(self):
-        """Return true if the fan is on."""
-        return self._attr_preset_mode == "High"
+        """Return true if the fan runs at a set speed or timer.
+
+        Turning the fan off returns it to Auto, so Auto counts as off.
+        """
+        if self._attr_preset_mode is None:
+            return None
+        return self._attr_preset_mode not in ("Auto", "Auto (night)")
